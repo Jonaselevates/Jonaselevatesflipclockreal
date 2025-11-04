@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta http-equiv="refresh" content="240" />
+<title>Flipclock — 12h</title>
+<style>
+  :root{
+    --bg: #000;
+    --card-top: #161616;
+    --card-bottom: #0b0b0b;
+    --accent: rgba(255,255,255,0.14);
+    --digit: #dcdcdc; /* hellgrau */
+    --glow: 0 6px 24px rgba(220,220,220,0.06);
+  }
+
+  html,body{
+    height:100%;
+    margin:0;
+    background:var(--bg);
+    color:var(--digit);
+    font-family: "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing:antialiased;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+    flex-direction:column;
+  }
+
+  /* Hauptcontainer: zwei Panels (Stunde | Minute) */
+  .wrap {
+    width: calc(100vw - 20px);
+    max-width: 1200px;
+    display:flex;
+    gap: 3.5vw;
+    align-items:center;
+    justify-content:center;
+    transform: translateY(-1.5vh);
+  }
+
+  .panel {
+    display:flex;
+    gap: 0.5vw;
+    align-items:center;
+    justify-content:center;
+    background: transparent;
+  }
+
+  /* einzelne Zifferkarte */
+  .card {
+    position: relative;
+    perspective: 1000px;
+    width: calc(18vw);
+    max-width: 220px;
+    min-width: 54px;
+    height: calc(26vw);
+    max-height: 300px;
+    min-height: 72px;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:stretch;
+  }
+
+  /* sichtbare obere und untere Hälfte */
+  .face {
+    position: relative;
+    height: 50%;
+    overflow: hidden;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background: linear-gradient(180deg, var(--card-top) 0%, #111 100%);
+    border-radius: 10px;
+    box-shadow: inset 0 -6px 10px rgba(0,0,0,0.55);
+    color: var(--digit);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .face.bottom {
+    background: linear-gradient(180deg, #111 0%, var(--card-bottom) 100%);
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    border-bottom-left-radius: 10px;
+    border-bottom-right-radius: 10px;
+  }
+
+  /* feiner Spalt/Trennlinie */
+  .separator {
+    position: absolute;
+    left: 8%;
+    right: 8%;
+    height: 2px;
+    background: var(--accent);
+    top: calc(50% - 1px);
+    z-index: 6;
+    border-radius: 1px;
+    pointer-events: none;
+  }
+
+  /* Der Text in der Hälfte */
+  .face .num {
+    font-size: calc(10.5vw);
+    line-height: 0.95;
+    transform: translateY(-12%);
+    text-shadow: var(--glow);
+  }
+
+  @media (max-width:420px){
+    .face .num { font-size: calc(18vw); }
+  }
+
+  /* Flip-Elemente (werden zur Laufzeit erzeugt) */
+  .flip-top, .flip-bottom {
+    position:absolute;
+    left:0; right:0;
+    height:50%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+    z-index: 10;
+    pointer-events:none;
+    backface-visibility:hidden;
+    border-radius: 10px;
+  }
+  .flip-top { top:0; transform-origin: bottom center; background: linear-gradient(180deg, var(--card-top) 0%, #111 100%); }
+  .flip-bottom { bottom:0; transform-origin: top center; background: linear-gradient(180deg, #111 0%, var(--card-bottom) 100%); }
+
+  .flip-top .num, .flip-bottom .num {
+    font-size: calc(10.5vw);
+    font-weight:800;
+    transform: translateY(-12%);
+    color: var(--digit);
+    text-shadow: var(--glow);
+  }
+
+  /* AM/PM (vorm./nachm.) unten links, klein */
+  .meridiem {
+    position: fixed;
+    left: 18px;
+    bottom: 14px;
+    font-size: 14px;
+    color: rgba(220,220,220,0.7);
+    user-select: none;
+    font-weight:600;
+  }
+
+  /* Vollbildbutton unten rechts */
+  #fsBtn {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    padding: 9px 12px;
+    font-size: 14px;
+    border-radius: 8px;
+    border: none;
+    background: rgba(64,64,64,0.9);
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.6);
+  }
+  #fsBtn:active { transform: translateY(1px); }
+
+  /* kleine responsive Feinheiten */
+  @media (max-width:700px){
+    .wrap { gap: 5vw; }
+    .card { width: calc(20vw); height: calc(34vw); }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap" id="wrap">
+  <!-- Panel: Stunden (2 Ziffern) -->
+  <div class="panel" id="hoursPanel" aria-hidden="false">
+    <div class="card" data-pos="h1">
+      <div class="face top"><div class="num" id="h1-top"></div></div>
+      <div class="face bottom"><div class="num" id="h1-bottom"></div></div>
+      <div class="separator"></div>
+    </div>
+
+    <div class="card" data-pos="h2">
+      <div class="face top"><div class="num" id="h2-top"></div></div>
+      <div class="face bottom"><div class="num" id="h2-bottom"></div></div>
+      <div class="separator"></div>
+    </div>
+  </div>
+
+  <!-- Panel: Minuten (2 Ziffern) -->
+  <div class="panel" id="minsPanel" aria-hidden="false">
+    <div class="card" data-pos="m1">
+      <div class="face top"><div class="num" id="m1-top"></div></div>
+      <div class="face bottom"><div class="num" id="m1-bottom"></div></div>
+      <div class="separator"></div>
+    </div>
+
+    <div class="card" data-pos="m2">
+      <div class="face top"><div class="num" id="m2-top"></div></div>
+      <div class="face bottom"><div class="num" id="m2-bottom"></div></div>
+      <div class="separator"></div>
+    </div>
+  </div>
+</div>
+
+<div class="meridiem" id="meridiem"> </div>
+<button id="fsBtn">Vollbild</button>
+
+<script>
+/* Utility: 12h conversion */
+function to12h(date){
+  let h = date.getHours();
+  const pm = h >= 12;
+  h = h % 12;
+  if (h === 0) h = 12;
+  return {h, pm};
+}
+
+/* State */
+const state = { h1: undefined, h2: undefined, m1: undefined, m2: undefined, pm: undefined };
+
+/* Set initial values instantly (keine Animation) */
+function setInstant(pos, value){
+  document.getElementById(pos + '-top').textContent = value === ' ' ? '' : value;
+  document.getElementById(pos + '-bottom').textContent = value === ' ' ? '' : value;
+  state[pos] = value;
+}
+
+/* Flip animation for a single card */
+function animateFlip(pos, newValue){
+  const card = document.querySelector(`[data-pos="${pos}"]`);
+  if (!card) return;
+
+  const topStatic = card.querySelector('.top .num');
+  const bottomStatic = card.querySelector('.bottom .num');
+  const oldVal = bottomStatic.textContent || ' ';
+
+  if (oldVal === newValue) return;
+
+  // set static faces so they show correct before/after
+  topStatic.textContent = oldVal;
+  bottomStatic.textContent = newValue;
+
+  // create flipping dom nodes
+  const fTop = document.createElement('div');
+  fTop.className = 'flip-top';
+  const ftN = document.createElement('div'); ftN.className = 'num'; ftN.textContent = oldVal;
+  fTop.appendChild(ftN);
+
+  const fBottom = document.createElement('div');
+  fBottom.className = 'flip-bottom';
+  const fbN = document.createElement('div'); fbN.className = 'num'; fbN.textContent = newValue;
+  fBottom.appendChild(fbN);
+
+  card.appendChild(fTop);
+  card.appendChild(fBottom);
+
+  // initial transforms
+  fTop.style.transform = 'rotateX(0deg)';
+  fBottom.style.transform = 'rotateX(90deg)';
+
+  const dur = 460;
+  const half = dur / 2;
+
+  // animate top flip
+  fTop.style.transition = `transform ${half}ms cubic-bezier(.2,.9,.3,1)`;
+  requestAnimationFrame(() => { fTop.style.transform = 'rotateX(-180deg)'; });
+
+  // animate bottom after half
+  setTimeout(() => {
+    fBottom.style.transition = `transform ${half}ms cubic-bezier(.2,.9,.3,1)`;
+    fBottom.style.transform = 'rotateX(0deg)';
+  }, half - 12);
+
+  // cleanup
+  setTimeout(() => {
+    // static faces show new value
+    topStatic.textContent = newValue;
+    bottomStatic.textContent = newValue;
+    fTop.remove();
+    fBottom.remove();
+    state[pos] = newValue;
+  }, dur + 30);
+}
+
+/* Update loop — prüft jede Sekunde, flippt nur auf Minutenwechsel */
+function updateClock(){
+  const now = new Date();
+  const t = to12h(now);
+  const hh = String(t.h).padStart(2,'0');
+  const mm = String(now.getMinutes()).padStart(2,'0');
+
+  const newVals = {
+    h1: hh[0] === '0' ? ' ' : hh[0],
+    h2: hh[1],
+    m1: mm[0],
+    m2: mm[1],
+    pm: t.pm
+  };
+
+  // initial setzen wenn undefined
+  for (const p of ['h1','h2','m1','m2']){
+    if (state[p] === undefined) setInstant(p, newVals[p]);
+    else if (state[p] !== newVals[p]) animateFlip(p, newVals[p]);
+  }
+
+  // meridiem text
+  const mer = document.getElementById('meridiem');
+  mer.textContent = newVals.pm ? 'nachm.' : 'vorm.';
+  state.pm = newVals.pm;
+}
+
+/* initial */
+setTimeout(() => {
+  updateClock();
+  setInterval(updateClock, 1000);
+}, 50);
+
+/* Vollbildbutton rechts unten */
+const fsBtn = document.getElementById('fsBtn');
+fsBtn.addEventListener('click', async () => {
+  try {
+    if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+    else if (document.documentElement.webkitRequestFullscreen) await document.documentElement.webkitRequestFullscreen();
+    fsBtn.style.display = 'none';
+  } catch(e){ console.warn(e); }
+});
+
+/* bei Rückkehr in den Tab sicher updaten */
+window.addEventListener('focus', updateClock);
+
+</script>
+</body>
+</html>
